@@ -1,0 +1,99 @@
+name: build-ios-shell
+
+# 第 1 步验证流水线：用 Ren'Py 7.4.11 官方 iOS 工程（renios）编一个"空壳"App
+# 目的：确认 7.4.11 引擎能不能被现代 Xcode 编出来、能不能在 iPhone 16 Pro 上跑起来
+# 产物：未签名的 ipa（Sideloadly 负责签名）
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    # 用 Intel 机器，避免 Ren'Py 7.4.11 的 x86_64 python2 需要 Rosetta
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 显示环境信息
+        run: |
+          xcodebuild -version
+          sw_vers
+          python3 --version
+
+      - name: 下载 Ren'Py SDK 与 renios（iOS 支持包）
+        run: |
+          set -euo pipefail
+          curl -L --retry 5 --retry-delay 3 -o sdk.zip https://www.renpy.org/dl/7.4.11/renpy-7.4.11-sdk.zip
+          unzip -q sdk.zip
+          curl -L --retry 5 --retry-delay 3 -o renios.zip https://www.renpy.org/dl/7.4.11/renpy-7.4.11-renios.zip
+          unzip -q renios.zip -d renpy-7.4.11-sdk
+          echo "--- SDK 根目录 ---"
+          ls renpy-7.4.11-sdk
+          echo "--- renios 目录 ---"
+          ls renpy-7.4.11-sdk/renios || true
+
+      - name: 准备占位工程（用 SDK 自带的 the_question 演示项目）
+        run: |
+          set -euo pipefail
+          cp -R renpy-7.4.11-sdk/the_question stub
+          rm -rf stub/game/saves stub/game/cache
+          ls stub/game | head -20
+
+      - name: 生成 Xcode 工程（ios_create + ios_populate）
+        run: |
+          set -euo pipefail
+          chmod +x renpy-7.4.11-sdk/renpy.sh
+          ./renpy-7.4.11-sdk/renpy.sh launcher ios_create "$PWD/stub" "$PWD/iosproject"
+          ./renpy-7.4.11-sdk/renpy.sh launcher ios_populate "$PWD/stub" "$PWD/iosproject"
+          echo "--- 生成的工程 ---"
+          find ioproject -maxdepth 2 -name "*.xcodeproj"
+
+      - name: 编译（不签名）
+        run: |
+          set -euo pipefail
+          PROJ=$(find ioproject -maxdepth 2 -name "*.xcodeproj" | head -1)
+          echo "PROJ=$PROJ"
+          xcodebuild -list -project "$PROJ"
+          SCHEME=$(xcodebuild -list -project "$PROJ" -json | python3 -c "import json,sys;d=json.load(sys.stdin);p=list(d['project'].values())[0];print(p['schemes'][0])")
+          echo "SCHEME=$SCHEME"
+          set +e
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            build 2>&1 | tee build.log
+          STATUS=${PIPESTATUS[0]}
+          echo "xcodebuild exit=$STATUS"
+          tail -60 build.log
+          exit $STATUS
+
+      - name: 打包未签名 ipa
+        run: |
+          set -euo pipefail
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "APP=$APP"
+          du -sh "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../RenPyShell-unsigned.ipa Payload
+          cd ..
+          du -h RenPyShell-unsigned.ipa
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: RenPyShell-unsigned-ipa
+          path: RenPyShell-unsigned.ipa
+          if-no-files-found: error
+
+      - name: 构建失败时也保留日志
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
