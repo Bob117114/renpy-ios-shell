@@ -30,6 +30,9 @@ jobs:
           unzip -q sdk.zip
           curl -L --retry 5 --retry-delay 3 -o renios.zip https://www.renpy.org/dl/7.4.11/renpy-7.4.11-renios.zip
           unzip -q renios.zip -d renpy-7.4.11-sdk
+          # launcher 的 ios.rpy 依赖 rapt 模块（进度条界面），必须一并装上
+          curl -L --retry 5 --retry-delay 3 -o rapt.zip https://www.renpy.org/dl/7.4.11/renpy-7.4.11-rapt.zip
+          unzip -q rapt.zip -d renpy-7.4.11-sdk
           echo "--- SDK 根目录 ---"
           ls renpy-7.4.11-sdk
           echo "--- renios 目录 ---"
