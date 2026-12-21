@@ -1,0 +1,59 @@
+name: compile-check
+on:
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Ren'Py 7.4.11 SDK
+        run: |
+          set -e
+          curl -L --retry 5 -o sdk.zip https://www.renpy.org/dl/7.4.11/renpy-7.4.11-sdk.zip
+          unzip -q sdk.zip
+
+      - name: Prepare project
+        run: |
+          set -e
+          mkdir -p proj/game
+          unzip -q scripts.zip -d proj/game
+          echo "--- scripts ---"
+          ls -la proj/game | head -60
+
+      - name: Compile with 7.4.11
+        run: |
+          cd renpy-7.4.11-sdk
+          set -o pipefail
+          ./renpy.sh ../proj compile 2>&1 | tee /tmp/compile.log
+          echo "EXIT=$?"
+
+      - name: Report
+        if: always()
+        run: |
+          echo "--- rpyc 数量 ---"
+          ls proj/game/*.rpyc 2>/dev/null | wc -l
+          echo "--- 缺 rpyc 的 rpy ---"
+          for f in proj/game/*.rpy; do
+            b="${f%.rpy}"
+            [ -f "$b.rpyc" ] || echo "MISSING: $f"
+          done
+          echo "--- log tail ---"
+          tail -40 /tmp/compile.log || true
+
+      - name: Upload rpyc
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-rpyc
+          path: proj/game/*.rpyc
+          if-no-files-found: warn
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: /tmp/compile.log
+          if-no-files-found: warn
