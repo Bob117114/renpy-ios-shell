@@ -54,12 +54,12 @@ jobs:
           ./renpy.sh launcher ios_create "$PWD/../stub" "$PWD/../iosproject"
           ./renpy.sh launcher ios_populate "$PWD/../stub" "$PWD/../iosproject"
           echo "--- 生成的工程 ---"
-          find ../ioproject -maxdepth 2 -name "*.xcodeproj"
+          find ../iosproject -maxdepth 2 -name "*.xcodeproj"
 
       - name: 编译（不签名）
         run: |
           set -euo pipefail
-          PROJ=$(find ioproject -maxdepth 2 -name "*.xcodeproj" | head -1)
+          PROJ=$(find iosproject -maxdepth 2 -name "*.xcodeproj" | head -1)
           echo "PROJ=$PROJ"
           xcodebuild -list -project "$PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" -json | python3 -c "import json,sys;d=json.load(sys.stdin);p=list(d['project'].values())[0];print(p['schemes'][0])")
