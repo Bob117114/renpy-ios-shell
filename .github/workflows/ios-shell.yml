@@ -62,7 +62,8 @@ jobs:
           PROJ=$(find iosproject -maxdepth 2 -name "*.xcodeproj" | head -1)
           echo "PROJ=$PROJ"
           xcodebuild -list -project "$PROJ"
-          SCHEME=$(xcodebuild -list -project "$PROJ" -json | python3 -c "import json,sys;d=json.load(sys.stdin);p=list(d['project'].values())[0];print(p['schemes'][0])")
+          # Ren'Py 生成的工程：scheme 名 = 工程名（去掉 .xcodeproj）
+          SCHEME=$(basename "$PROJ" .xcodeproj)
           echo "SCHEME=$SCHEME"
           set +e
           xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
