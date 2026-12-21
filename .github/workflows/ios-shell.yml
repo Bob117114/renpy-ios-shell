@@ -45,11 +45,13 @@ jobs:
       - name: 生成 Xcode 工程（ios_create + ios_populate）
         run: |
           set -euo pipefail
-          chmod +x renpy-7.4.11-sdk/renpy.sh
-          ./renpy-7.4.11-sdk/renpy.sh launcher ios_create "$PWD/stub" "$PWD/iosproject"
-          ./renpy-7.4.11-sdk/renpy.sh launcher ios_populate "$PWD/stub" "$PWD/iosproject"
+          cd renpy-7.4.11-sdk
+          chmod +x renpy.sh
+          ls -d launcher renios
+          ./renpy.sh launcher ios_create "$PWD/../stub" "$PWD/../iosproject"
+          ./renpy.sh launcher ios_populate "$PWD/../stub" "$PWD/../iosproject"
           echo "--- 生成的工程 ---"
-          find ioproject -maxdepth 2 -name "*.xcodeproj"
+          find ../ioproject -maxdepth 2 -name "*.xcodeproj"
 
       - name: 编译（不签名）
         run: |
